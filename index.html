@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uly Dala — Kazakhstan travel map</title>
+<meta name="description" content="Interactive map of natural and historical places in Kazakhstan with directions, English-speaking guides, hotels, ready-made trip plans and a budget calculator.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="css/style.css?v=20261204d">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#" data-view="explore">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <span><strong>Uly Dala</strong><small>Kazakhstan travel map</small></span>
+  </a>
+  <nav class="tabs" aria-label="Sections">
+    <button data-view="explore" class="active">Map</button>
+    <div class="menu" id="menu">
+      <button id="menu-btn" aria-haspopup="true" aria-expanded="false">Travelers <span>▾</span></button>
+      <div class="menu-list" role="menu">
+        <a href="#attractions" data-view="attractions">Attractions</a>
+        <a href="#parks" data-view="parks">National parks</a>
+        <a href="#regions" data-view="regions">Regions</a>
+        <a href="#events" data-view="events">Events &amp; seasons</a>
+        <a href="#operators" data-view="operators">Tour operators &amp; guides</a>
+        <a href="#stay" data-view="stay">Hotels &amp; restaurants</a>
+      </div>
+    </div>
+    <button data-view="plans">Trip plans</button>
+    <button data-view="mytrip">♥ My trip <span class="pill" id="fav-count">0</span></button>
+    <button data-view="budget">Budget</button>
+    <button data-view="info">Practical info</button>
+  </nav>
+</header>
+
+<!-- ================= MAP ================= -->
+<main id="view-explore" class="view active">
+  <aside class="side" id="side">
+    <div id="list-pane">
+      <p class="hint">Search and filter with the bar above the map. Click a pin or a name to open a place; numbered circles are groups of smaller sights — zoom in to open them. Press <b>♥</b> to save a place for your own trip.</p>
+      <p class="count" id="count"></p>
+      <ul class="results" id="results"></ul>
+    </div>
+    <div id="detail-pane" hidden></div>
+    <div id="route-pane" hidden></div>
+    <div id="city-pane" hidden></div>
+  </aside>
+  <aside class="info-pane" id="info-pane" hidden></aside>
+  <div class="map-wrap">
+    <div class="filterbar" id="filterbar">
+      <input id="search" type="search" placeholder="Search: lake, canyon, Turkistan, Ereymentau…" autocomplete="off" aria-label="Search places">
+      <div class="dd" data-dd="type"><button class="dd-btn"><span>Type</span> ▾</button>
+        <div class="dd-panel"><div class="chips" id="type-chips">
+          <button data-type="all" class="active">All</button>
+          <button data-type="nature"><i class="dot nature"></i>Nature</button>
+          <button data-type="history"><i class="dot history"></i>History</button>
+          <button data-type="city"><i class="dot city"></i>City</button>
+        </div></div></div>
+      <div class="dd" data-dd="interest"><button class="dd-btn"><span>Interests</span> ▾</button>
+        <div class="dd-panel"><div class="chips col" id="interest-chips"></div></div></div>
+      <div class="dd" data-dd="regions"><button class="dd-btn"><span>Regions</span> ▾</button>
+        <div class="dd-panel"><p class="dd-note">Tick one or several</p><div class="dd-checks" id="dd-regions"></div></div></div>
+      <div class="dd" data-dd="months"><button class="dd-btn"><span>Months</span> ▾</button>
+        <div class="dd-panel"><p class="dd-note">Good to visit in any of the ticked months</p><div class="dd-checks two" id="dd-months"></div></div></div>
+      <div class="dd" data-dd="stars"><button class="dd-btn"><span>★ Rating</span> ▾</button>
+        <div class="dd-panel"><div class="chips col" id="star-chips"></div>
+          <p class="dd-note">★★★★★ do not miss · ★★★★ worth the trip · ★★★ good if you are nearby · fewer = local interest</p></div></div>
+      <div class="dd" data-dd="more"><button class="dd-btn"><span>More</span> ▾</button>
+        <div class="dd-panel"><div class="dd-checks">
+          <label><input type="checkbox" id="f-easy"> Reachable by normal car</label>
+          <label><input type="checkbox" id="f-free"> Free entry</label>
+          <label><input type="checkbox" id="f-full"> Only places with a full guide</label>
+        </div></div></div>
+      <button class="dd-clear" id="bar-clear" hidden>✕ Clear</button>
+    </div>
+    <div class="routebar" id="routebar">The map shows only the places of this trip. <button class="stop-link" id="routebar-close">Close the trip and show all places</button></div>
+    <div class="map-area">
+      <div id="map" aria-label="Map of Kazakhstan"></div>
+      <div class="map-tools">
+        <div class="seg" id="basemaps" aria-label="Map style"></div>
+        <button class="tool" id="reset-view" title="Show the whole country">⤢ Whole Kazakhstan</button>
+        <label class="tool"><input type="checkbox" id="show-cities" checked> ★ Cities</label>
+      </div>
+      <div class="legend" id="legend">
+        <button id="legend-toggle">Legend — click to filter <span>▾</span></button>
+        <div class="legend-body">
+          <div class="chips" id="legend-items"></div>
+          <div class="legend-row"><i class="ring" style="border-color:#2f9461"></i>Nature
+            <i class="ring" style="border-color:#b5651d"></i>History
+            <i class="ring" style="border-color:#5a5fc7"></i>City
+            <span class="city-label static">★ Big city</span></div>
+          <div class="legend-row" style="margin-top:6px"><i class="ring gold"></i>★★★★★ place
+            <i class="ring small" style="border-color:#63747c"></i>short entry
+            <span class="cluster-demo">12</span>group — zoom in</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ================= ATTRACTIONS ================= -->
+<main id="view-attractions" class="view page">
+  <div class="wrap wide">
+    <h1>Attractions</h1>
+    <p class="lead">Every place on the map as a list. Click a card to open it on the map with directions, guides and photos; press ♥ to save it for your own trip.</p>
+    <div class="cat-filters">
+      <input id="c-search" type="search" placeholder="Search by name or keyword…" aria-label="Search attractions">
+      <select id="c-region" aria-label="Region"></select>
+      <select id="c-interest" aria-label="Type of tourism"></select>
+      <select id="c-month" aria-label="Month"></select>
+      <select id="c-stars" aria-label="Rating"></select>
+    </div>
+    <p class="count"><span id="c-count"></span> · <label><input type="checkbox" id="c-full"> only places with a full guide</label></p>
+    <div class="cards" id="c-grid"></div>
+    <div class="btn-row" style="justify-content:center;margin-top:18px"><button class="btn ghost" id="c-more">Show more</button></div>
+  </div>
+</main>
+
+<!-- ================= TYPES ================= -->
+<main id="view-types" class="view page">
+  <div class="wrap">
+    <h1>Types of tourism</h1>
+    <p class="lead">Choose what you like, then see the matching places on the map or as a list.</p>
+    <div class="cards two-col" id="types-out"></div>
+  </div>
+</main>
+
+<!-- ================= PARKS ================= -->
+<main id="view-parks" class="view page">
+  <div class="wrap">
+    <h1>National parks and nature reserves</h1>
+    <p class="lead">Protected areas you can visit, with the places inside each one. Parks sell tickets at the gate; reserves need a ranger or a permit.</p>
+    <div class="cards two-col" id="parks-out"></div>
+  </div>
+</main>
+
+<!-- ================= EVENTS ================= -->
+<main id="view-events" class="view page">
+  <div class="wrap">
+    <h1>Events and seasons</h1>
+    <p class="lead">Kazakhstan changes completely through the year: −30 °C and skiing in January, tulips in April, flamingos in June, golden larches in September. Pick a month to see what is special then, and where to go for it.</p>
+    <div class="chips" id="ev-months"></div>
+    <div class="cards two-col" id="events-out"></div>
+  </div>
+</main>
+
+<!-- ================= REGIONS ================= -->
+<main id="view-regions" class="view page">
+  <div class="wrap">
+    <h1>Regions</h1>
+    <p class="lead">All 17 oblasts and the three big cities. Each has its own places and oblast trips of different lengths.</p>
+    <div class="cards two-col" id="regions-out"></div>
+    <p class="note">Place counts include short entries imported from the official portal
+      <a href="https://kazakhstan.travel/en/explore?view=map" target="_blank" rel="noopener">Kazakhstan.travel</a> — local museums, monuments and resorts.</p>
+  </div>
+</main>
+
+<!-- ================= PLANS ================= -->
+<main id="view-plans" class="view page">
+  <div class="wrap">
+    <h1>Ready-made trip plans</h1>
+    <p class="lead">There is a plan for every oblast, plus longer routes across the country. Pick how many days you have, from one day to two weeks. Each plan can be shown on the map and sent to the budget calculator.</p>
+    <div class="filter-label">Kind of trip</div>
+    <div class="chips" id="kind-chips"></div>
+    <div class="filter-label">Type of tourism</div>
+    <div class="chips" id="theme-chips"></div>
+    <div class="filter-label">Length</div>
+    <div class="chips" id="day-chips"></div>
+    <select id="plan-region" aria-label="Filter plans by region"></select>
+    <div id="plan-list" class="plan-list"></div>
+  </div>
+</main>
+
+<!-- ================= BUDGET ================= -->
+<main id="view-budget" class="view page">
+  <div class="wrap">
+    <h1>Budget calculator</h1>
+    <p class="lead">An estimate of what a trip costs inside Kazakhstan. International flights are not included.</p>
+    <div class="budget">
+      <form id="budget-form" class="card form" onsubmit="return false">
+        <label class="full">Trip plan
+          <select id="b-plan"></select>
+        </label>
+        <label>Travellers <input id="b-people" type="number" min="1" max="20" value="2"></label>
+        <label>Days <input id="b-days" type="number" min="1" max="30" value="3"></label>
+        <label>Driving distance, km <input id="b-km" type="number" min="0" step="10" value="600"></label>
+        <label>Domestic flights each <input id="b-flights" type="number" min="0" max="10" value="0"></label>
+        <label>Entrance fees each, USD <input id="b-fees" type="number" min="0" value="10"></label>
+        <label>Vehicle
+          <select id="b-car"><option value="any">Normal car</option><option value="4x4">4x4 off-road</option></select>
+        </label>
+        <label class="full">Comfort level
+          <select id="b-level">
+            <option value="budget">Budget — guesthouses and hostels, cafés</option>
+            <option value="mid" selected>Mid-range — 3★ hotels, restaurants</option>
+            <option value="comfort">Comfort — 4–5★ hotels</option>
+          </select>
+        </label>
+        <label class="full">Transport
+          <select id="b-transport">
+            <option value="group">Join shared group tours</option>
+            <option value="driver" selected>Private car with driver</option>
+            <option value="rental">Rent a car and drive yourself</option>
+          </select>
+        </label>
+        <label class="full check"><input id="b-guide" type="checkbox" checked> English-speaking guide for the whole trip</label>
+        <label>Show prices in
+          <select id="b-cur"><option>USD</option><option>EUR</option><option>KZT</option></select>
+        </label>
+        <label>Tenge per 1 USD <input id="b-rate" type="number" min="1" value="520"></label>
+      </form>
+      <div class="card" id="budget-out"></div>
+    </div>
+  </div>
+</main>
+
+<!-- ================= MY TRIP ================= -->
+<main id="view-mytrip" class="view page">
+  <div class="wrap">
+    <h1>My trip</h1>
+    <p class="lead">Press ♥ on any place — on the map, in the lists or on a place page — to save it here. Then say how many days you have and build your own route.</p>
+    <div class="budget">
+      <div class="card">
+        <h3>My saved places <span class="kind" id="mt-n"></span></h3>
+        <div id="mt-list"></div>
+      </div>
+      <div class="card form" id="mt-form">
+        <label>Days I have <input id="mt-days" type="number" min="1" max="30" value="5"></label>
+        <label>Pace
+          <select id="mt-pace">
+            <option value="360">Relaxed — about 6 h a day</option>
+            <option value="480" selected>Normal — about 8 h a day</option>
+            <option value="600">Packed — about 10 h a day</option>
+          </select>
+        </label>
+        <label class="full">Start in
+          <select id="mt-start"></select>
+        </label>
+        <label class="full check"><input id="mt-loop" type="checkbox" checked> Finish in the city where I started</label>
+        <div class="full"><button class="btn" id="mt-build">Build my trip</button></div>
+        <p class="note full" style="margin:0">The builder groups your places by the nearest big city, orders them to keep driving short, and fills each day with driving plus visiting time. Untick places to leave them out.</p>
+      </div>
+    </div>
+    <div id="mt-out"></div>
+  </div>
+</main>
+
+<!-- ================= TOUR OPERATORS ================= -->
+<main id="view-operators" class="view page">
+  <div class="wrap">
+    <h1>Tour operators &amp; guides</h1>
+    <p class="lead">Companies and independent guides who run tours in English. Choose a region to see who works there.</p>
+    <select id="o-region" aria-label="Region"></select>
+    <div id="operators-out"></div>
+  </div>
+</main>
+
+<!-- ================= HOTELS & RESTAURANTS ================= -->
+<main id="view-stay" class="view page">
+  <div class="wrap">
+    <h1>Hotels &amp; restaurants</h1>
+    <p class="lead">Hotels where reception speaks English, and restaurants known for authentic Kazakh and Central Asian food, city by city.</p>
+    <div class="chips" id="s-kind">
+      <button data-k="all" class="active">Everything</button>
+      <button data-k="hotels">🏨 Hotels</button>
+      <button data-k="food">🍽️ Restaurants</button>
+    </div>
+    <select id="s-region" aria-label="Region"></select>
+    <div id="stay-out"></div>
+  </div>
+</main>
+
+<!-- ================= PRACTICAL ================= -->
+<main id="view-info" class="view page">
+  <div class="wrap">
+    <h1>Practical information</h1>
+    <p class="lead">What first-time visitors usually ask. Rules change — confirm visa and permit details with official sources before you travel.</p>
+    <div class="info-grid">
+      <section class="card"><h3>Visas</h3><p>Citizens of many countries — including the EU, UK, USA, Canada, Australia, Japan and South Korea — can currently enter visa-free for up to 30 days. Check the rule for your passport with a Kazakh embassy or the official e-visa portal before booking.</p></section>
+      <section class="card"><h3>Money</h3><p>The currency is the tenge (KZT). Cards work in cities; carry cash for villages, guesthouses, national park fees and bazaars. ATMs are easy to find in every regional capital.</p></section>
+      <section class="card"><h3>Getting around</h3><p>Distances are huge: Almaty to Astana is 1,200 km. Use domestic flights (Air Astana, FlyArystan, SCAT) or overnight trains between regions, and a car with driver for the sights. In cities, Yandex Go is the standard taxi app.</p></section>
+      <section class="card"><h3>Language</h3><p>Kazakh and Russian are spoken everywhere. English is common among young people in Almaty and Astana and rare in the countryside. Download an offline translator and offline maps (2GIS, Maps.me or Google Maps).</p></section>
+      <section class="card"><h3>When to go</h3><p>April–June and September–October suit most of the country. July–August is best for the mountains and northern lakes but too hot for the southern and western deserts. Winter is for skiing near Almaty and a frozen Astana.</p></section>
+      <section class="card"><h3>Permits</h3><p>Border zones (Katon-Karagay, Markakol, parts of the Tian Shan) need a border permit arranged weeks ahead. Baikonur and the Semipalatinsk test site can only be visited on organised tours. National parks sell entry tickets at the gate.</p></section>
+      <section class="card"><h3>Mobile &amp; internet</h3><p>Buy a local SIM (Beeline, Kcell/Activ or Tele2) at the airport with your passport. Coverage is good on main roads and absent in deserts and high mountains.</p></section>
+      <section class="card"><h3>Safety</h3><p>Kazakhstan is generally safe for visitors. The real risks are long drives, summer heat and remote areas with no signal: carry water, tell someone your route and do not drive the steppe roads at night. Emergency number: 112.</p></section>
+    </div>
+    <div class="card" id="resources"></div>
+    <p class="disclaimer"><strong>About the data.</strong> Distances, drive times, prices and some map positions are approximate, and guide and hotel listings are a starting point rather than an endorsement. Always confirm English ability, prices and availability directly before booking.</p>
+  </div>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="js/data.js?v=20261204d"></script>
+<script src="js/data-more.js?v=20261204d"></script>
+<script src="js/data-3.js?v=20261204d"></script>
+<script src="js/data-4.js?v=20261204d"></script>
+<script src="js/places-portal.js?v=20261204d"></script>
+<script src="js/data-5.js?v=20261204d"></script>
+<script src="js/data-6.js?v=20261204d"></script>
+<script src="js/data-7.js?v=20261204d"></script>
+<script src="js/data-8.js?v=20261204d"></script>
+<script src="js/roads.js?v=20261204d"></script>
+<script src="js/photos.js?v=20261204d"></script>
+<script src="js/app.js?v=20261204d"></script>
+</body>
+</html>
